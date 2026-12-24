@@ -3,7 +3,7 @@
 import { inicio, SECC, TAREA, JEFE, GENTE, APARADORAS } from './datos.js';
 import * as nube from './nube.js';
 import { mezcla, igual } from './mezcla.js';
-const K = nube.conectada ? 'lollans-app-2' : 'lollans-app-1', KN = 'lollans-nube-1', oyentes = new Set();
+const K = nube.abierta ? 'lollans-app-3' : nube.conectada ? 'lollans-app-2' : 'lollans-app-1', KN = nube.abierta ? 'lollans-nube-3' : 'lollans-nube-1', oyentes = new Set();
 const lee = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, pone = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch {} };
 const leer = () => { const x = lee(K); return x && x.v === 1 ? x : null; };
 const guardar = () => { pone(K, S); if (nube.conectada) { pone(KN, N); if (N.base || N.vacio) enviaPronto(); } };
@@ -153,6 +153,6 @@ export const avisa = m => { aviso = { m, k: Date.now() }; clearTimeout(reloj); r
 export const guardaCita = ({ id, ...x }) => act(s => { const c = id && s.citas.find(y => y.id === id); if (c) Object.assign(c, x); else s.citas.push({ ...x, id: 'c' + Date.now() + Math.random().toString(36).slice(2, 6) }); }, id ? 'Cita cambiada' : 'Cita guardada');
 export const borraCita = id => act(s => { s.citas = s.citas.filter(c => c.id !== id); }, 'Cita borrada');
 export const citaHecha = id => act(s => { const c = s.citas.find(x => x.id === id); c.ok = !c.ok; });
-export const entrar = yo => act(s => { s.yo = yo; });
+export const entrar = yo => { if (nube.abierta) nube.soy(yo); act(s => { s.yo = yo; }); if (nube.abierta && yo) gira(); };
 export const tema = o => act(s => { s.oscuro = o; });
 export { SECC };

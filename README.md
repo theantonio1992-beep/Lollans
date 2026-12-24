@@ -58,6 +58,7 @@ Producción de la fábrica.
 ## Servidor
 
 - `app/js/config.js` vacío = datos de ejemplo guardados en el móvil. Al desplegar se sustituye por `{ url, clave }` (clave pública de Supabase, nunca la de servicio).
+- Con `abierta: true` en `config.js` no hay claves: todos eligen persona y comparten la copia de prueba `prueba_abierta`. Solo para datos de ejemplo.
 - `app/js/nube.js`: entrada con clave y estado compartido (`app_state`, fila `fabrica`) con número de versión.
 - `app/js/mezcla.js`: une los cambios de dos personas sobre la misma versión.
 - Alta de personas: Dirección saca un código de un solo uso en Perfil → Equipo; la función `activar` lo cambia por la clave que elige cada uno.

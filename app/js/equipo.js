@@ -25,7 +25,7 @@ const AVISA = { camion: ['Falta carga en un camión', ['antonio', 'jaime', 'mano
 const avisos = p => [...Object.values(AVISA).filter(a => a[1].includes(p)).map(a => a[0]), ...Object.keys(JEFE).filter(k => JEFE[k].includes(p)).map(k => `Llega una nota a ${SECC[k].n.toLowerCase()}`)];
 // Pedido por dirección y todavía sin hacer
 const FALTA = { jonathan: ['Historial de pedidos de cada cliente', 'Correo de los clientes', 'Estado de cada muestra', 'Inventario de suelas y cortes en el estudio'] };
-const usarAcceso = () => { const [l, setL] = useState(null); useEffect(() => { if (nube.conectada) nube.equipo().then(r => setL(Object.fromEntries(r.map(x => [x.persona, x.activa]))), () => setL('mal')); }, []); return l; };
+const usarAcceso = () => { const [l, setL] = useState(null); useEffect(() => { if (nube.conClave) nube.equipo().then(r => setL(Object.fromEntries(r.map(x => [x.persona, x.activa]))), () => setL('mal')); }, []); return l; };
 
 export function Equipo({ der }) {
   const s = st.estado(), [v, setV] = useState('personas'), acc = usarAcceso();
@@ -42,5 +42,5 @@ export function Persona({ k, der }) {
     <div><div class="h"><h2>Avisos que recibe</h2></div>${av.length ? html`<ul class="lista">${av.map(x => html`<li><${I} n="campana" t="20"/>${x}</li>`)}</ul>` : html`<p class="vacio">Ninguno</p>`}
     <div class="h"><h2>Por voz puede</h2></div><ul class="lista">${ordenes(k).map(x => html`<li><${I} n="micro" t="20"/>${x}</li>`)}</ul>
     ${FALTA[k] && html`<div class="h"><h2>Todavía no tiene</h2></div><ul class="lista">${FALTA[k].map(x => html`<li><${I} n="reloj" t="20"/>${x}</li>`)}</ul>`}
-    ${nube.conectada && html`<div class="h"><h2>Acceso</h2></div>${(mal || acc === 'mal') && html`<p class="mal" role="alert">No hay conexión. Prueba otra vez</p>`}<div class="dato"><span><b>${c ? html`<span class="cod">${c}</span>` : !acc || acc === 'mal' ? 'Entrada con clave' : acc[k] ? 'Ya entra' : 'Sin entrar'}</b><small>${c ? 'Vale 7 días, una sola vez' : 'El código sirve para poner su clave'}</small></span>${!c && html`<button class="bt m" onClick=${saca}>Código</button>`}</div>`}</div></div>`;
+    ${nube.conClave && html`<div class="h"><h2>Acceso</h2></div>${(mal || acc === 'mal') && html`<p class="mal" role="alert">No hay conexión. Prueba otra vez</p>`}<div class="dato"><span><b>${c ? html`<span class="cod">${c}</span>` : !acc || acc === 'mal' ? 'Entrada con clave' : acc[k] ? 'Ya entra' : 'Sin entrar'}</b><small>${c ? 'Vale 7 días, una sola vez' : 'El código sirve para poner su clave'}</small></span>${!c && html`<button class="bt m" onClick=${saca}>Código</button>`}</div>`}</div></div>`;
 }

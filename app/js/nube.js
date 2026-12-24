@@ -1,6 +1,6 @@
 // Conexión con el servidor: entrada con clave y un único estado compartido con número de versión.
 import conf from './config.js';
-export const conectada = !!conf;
+export const conectada = !!conf, abierta = !!conf?.abierta, conClave = conectada && !abierta; // abierta: copia de prueba compartida, sin claves
 const KS = 'lollans-sesion-1'; let ses = null; try { ses = JSON.parse(localStorage.getItem(KS)); } catch {}
 const pon = x => { ses = x; try { x ? localStorage.setItem(KS, JSON.stringify(x)) : localStorage.removeItem(KS); } catch {} };
 export const dentro = () => !!ses?.persona, persona = () => ses?.persona;
@@ -25,7 +25,8 @@ export async function entra(p, clave) {
 }
 export const activa = (p, codigo, clave) => pide('/functions/v1/activar', { method: 'POST', body: JSON.stringify({ persona: p, codigo, clave }) });
 export async function sale() { const t = ses?.a; pon(null); if (t) await pide('/auth/v1/logout?scope=local', { method: 'POST' }, t).catch(() => {}); }
-export const lee = rev => datos('app_state?select=payload,revision&state_key=eq.fabrica&revision=gt.' + rev);
-export const escribe = (rev, payload, op) => rpc('commit_app_state', { p_state_key: 'fabrica', p_expected_revision: rev, p_payload: payload, p_operation_id: op });
+export const soy = p => pon(p ? { persona: p } : null);
+export const lee = rev => abierta ? pide('/rest/v1/rpc/prueba_lee', { method: 'POST', body: JSON.stringify({ p_rev: rev }) }) : datos('app_state?select=payload,revision&state_key=eq.fabrica&revision=gt.' + rev);
+export const escribe = (rev, payload, op) => abierta ? pide('/rest/v1/rpc/prueba_escribe', { method: 'POST', body: JSON.stringify({ p_rev: rev, p_payload: payload, p_op: op }) }) : rpc('commit_app_state', { p_state_key: 'fabrica', p_expected_revision: rev, p_payload: payload, p_operation_id: op });
 export const equipo = () => rpc('equipo', {});
 export const codigo = p => rpc('crear_codigo', { p_persona: p });
