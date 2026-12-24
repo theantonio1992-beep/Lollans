@@ -21,7 +21,7 @@ Falta el servidor que comparta los datos entre personas.
 | `app/js/ui.js` | Piezas comunes: anillo de avance, hoja, iconos, navegación |
 | `app/js/direccion.js` | Hoy, Prioridades, Fábrica, Nota, Negocio |
 | `app/js/reparto.js` · `puesto.js` · `oficina.js` | Ruta y aparadoras · Puestos · Carga, Material, Pedidos, Estudio |
-| `app/js/comercial.js` · `calendario.js` | Pedidos en marcha, clientes y logotipos · Calendario de citas y camiones |
+| `app/js/comercial.js` · `calendario.js` · `equipo.js` | Pedidos en marcha, clientes y logotipos · Calendario de citas y camiones · Qué tiene cada persona |
 
 Las caras de las aparadoras son imágenes generadas, no personas reales.
 

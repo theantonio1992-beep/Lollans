@@ -6,10 +6,12 @@ import { Hoy, Prioridades, Fabrica, Seccion, Nota, Negocio, Avisos } from './dir
 import { Puesto } from './puesto.js';
 import { Ruta, Parada, Casa } from './reparto.js';
 import { Calendario, eventos } from './calendario.js';
+import { Equipo, Persona } from './equipo.js';
 import { Carga, Material, Pedidos, Estudio } from './oficina.js';
 import { Marcha, Pedido, Clientes, Cliente } from './comercial.js';
 const TAB = { hoy: 'Hoy', prioridades: 'Prioridades', fabrica: 'Fábrica', negocio: 'Negocio', marcha: 'Pedidos', ruta: 'Ruta', pedidos: 'Pedidos', clientes: 'Clientes', estudio: 'Estudio', carga: 'Carga', calendario: 'Calendario', puesto: 'Trabajo', material: 'Material' };
-const PADRE = { calendario: 'hoy', seccion: 'fabrica', nota: null, casa: 'ruta', parada: 'ruta', cliente: 'marcha', clientes: 'marcha', pedido: 'marcha' };
+const SOLO = { equipo: ['antonio'], persona: ['antonio'] };
+const PADRE = { equipo: 'hoy', persona: 'hoy', calendario: 'hoy', seccion: 'fabrica', nota: null, casa: 'ruta', parada: 'ruta', cliente: 'marcha', clientes: 'marcha', pedido: 'marcha' };
 const nivel = o => o ? document.documentElement.setAttribute('data-o', '') : document.documentElement.removeAttribute('data-o');
 
 /* ---------- entrada ---------- */
@@ -30,12 +32,6 @@ function Clave({ q, cierra }) {
     <button type="button" class="bt w" onClick=${() => { setN(!nuevo); setMal(''); }}>${nuevo ? 'Ya tengo clave' : 'Primera vez u olvidé la clave'}</button></form></${Hoja}>`;
 }
 function Entrada() { const [q, setQ] = useState(null); return html`<main class="ent"><h1>¿Quién eres?</h1><div class="quien">${Object.entries(GENTE).map(([k, g], i) => html`<button key=${k} style=${`--i:${i}`} onClick=${() => nube.conectada ? setQ(k) : (st.entrar(k), va(k))}><b>${g.n}</b><small>${g.p}</small><${Obj} n=${IMG[k]}/></button>`)}</div>${!nube.conectada && html`<p style="margin-top:22px;color:var(--t2);font-size:15px">Datos de ejemplo</p>`}${q && html`<${Clave} key=${q} q=${q} cierra=${() => setQ(null)}/>`}</main>`; }
-/* Dirección da a cada persona un código de un solo uso para su primera entrada. */
-function Equipo({ cierra }) {
-  const [l, setL] = useState(null), [c, setC] = useState({}), [mal, setMal] = useState(false); useEffect(() => { nube.equipo().then(r => setL(Object.fromEntries(r.map(x => [x.persona, x.activa]))), () => setMal(true)); }, []);
-  const saca = async k => { setMal(false); try { const v = await nube.codigo(k); setC(x => ({ ...x, [k]: v })); } catch { setMal(true); } };
-  return html`<${Hoja} cierra=${cierra} t="Equipo">${mal && html`<p class="mal" role="alert">No hay conexión. Prueba otra vez</p>`}${l && Object.entries(GENTE).map(([k, g]) => html`<div class="dato" key=${k}><${Letra} q=${k} n=${g.n} t="46"/><span><b>${g.n}</b><small>${c[k] ? 'Vale 7 días, una sola vez' : l[k] ? 'Ya entra' : 'Sin entrar'}</small></span>${c[k] ? html`<b class="cod">${c[k]}</b>` : html`<button class="bt m" aria-label=${'Código para ' + g.n} onClick=${() => saca(k)}>Código</button>`}</div>`)}</${Hoja}>`;
-}
 
 /* ---------- buscar y preguntar: una línea de respuesta y lo que hay que ver ---------- */
 const limpio = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -63,8 +59,8 @@ function Pregunta({ cierra }) {
     ${res ? html`<div class="res" aria-live="polite"><div style="display:flex;gap:12px;align-items:center">${res.q && html`<${Cara} q=${res.q} t="56"/>`}<p class="dijo">${res.t}</p></div>${res.l?.slice(0, 3).map(n => html`<${Fila} key=${n.id} n=${n} on=${() => va('nota-' + n.id)}/>`)}${res.b && html`<button class="bt w" style="margin-top:8px" onClick=${() => va(res.b[1])}>${res.b[0]}</button>`}</div>`
       : html`<div class="sug">${['¿Qué no llega?', 'Próximo camión', 'Ana Belén', '¿Dónde hay atasco?', 'Máquinas paradas'].map(x => html`<button onClick=${() => setQ(x)}>${x}</button>`)}</div>`}</${Hoja}>`;
 }
-function Perfil({ cierra, equipo }) {
-  const [queda, setQueda] = useState(false), s = st.estado(), g = GENTE[s.yo]; return html`<${Hoja} cierra=${cierra} t=${g.n}><button class="dato" onClick=${() => st.tema(!s.oscuro)}><${I} n=${s.oscuro ? 'sol' : 'luna'}/><span><b>${s.oscuro ? 'Pasar a claro' : 'Pasar a oscuro'}</b></span></button>${nube.conectada ? html`${s.yo === 'antonio' && html`<button class="dato" onClick=${equipo}><${I} n="clientes"/><span><b>Equipo</b><small>Dar acceso a cada persona</small></span></button>`}<button class="dato" onClick=${async () => { if (await st.sal()) cierra(); else setQueda(true); }}><${I} n="clientes"/><span><b>Cerrar sesión</b>${queda && html`<small class="mal" role="alert">Quedan cambios sin enviar. Espera a tener conexión</small>`}</span></button>` : html`<button class="dato" onClick=${() => { st.entrar(null); cierra(); }}><${I} n="clientes"/><span><b>Cambiar de persona</b></span></button><button class="dato" onClick=${() => { st.reinicia(); cierra(); }}><${I} n="des"/><span><b>Volver a los datos de ejemplo</b></span></button>`}</${Hoja}>`;
+function Perfil({ cierra }) {
+  const [queda, setQueda] = useState(false), s = st.estado(), g = GENTE[s.yo]; return html`<${Hoja} cierra=${cierra} t=${g.n}><button class="dato" onClick=${() => st.tema(!s.oscuro)}><${I} n=${s.oscuro ? 'sol' : 'luna'}/><span><b>${s.oscuro ? 'Pasar a claro' : 'Pasar a oscuro'}</b></span></button>${s.yo === 'antonio' && html`<button class="dato" onClick=${() => { cierra(); ir('equipo'); }}><${I} n="clientes"/><span><b>Equipo</b><small>Qué tiene cada persona y su acceso</small></span></button>`}${nube.conectada ? html`<button class="dato" onClick=${async () => { if (await st.sal()) cierra(); else setQueda(true); }}><${I} n="clientes"/><span><b>Cerrar sesión</b>${queda && html`<small class="mal" role="alert">Quedan cambios sin enviar. Espera a tener conexión</small>`}</span></button>` : html`<button class="dato" onClick=${() => { st.entrar(null); cierra(); }}><${I} n="clientes"/><span><b>Cambiar de persona</b></span></button><button class="dato" onClick=${() => { st.reinicia(); cierra(); }}><${I} n="des"/><span><b>Volver a los datos de ejemplo</b></span></button>`}</${Hoja}>`;
 }
 /* ---------- marco ---------- */
 function App() {
@@ -72,16 +68,16 @@ function App() {
   const s = st.estado(), g = s.yo && GENTE[s.yo], t = st.tostada(); nivel(s.oscuro);
   const ult = useRef(); if (!g) return html`<${Entrada}/>`;
   const red = st.red(); if (red === 'carga') return html`<main class="ent"><p role="status">Cargando…</p></main>`;
-  let [v, a] = ruta(); if (!v || !(v in TAB || v in PADRE)) v = g.tabs[0];
+  let [v, a] = ruta(); if (!v || !(v in TAB || v in PADRE) || SOLO[v] && !SOLO[v].includes(s.yo)) v = g.tabs[0];
   if (v === 'puesto' && !g.tarea) v = g.tabs[0];
   if (g.tabs.includes(v)) ult.current = v; const tab = g.tabs.includes(v) ? v : g.tabs.includes(PADRE[v]) ? PADRE[v] : ult.current || g.tabs[0], solo = g.tabs.length < 2, n = st.avisosDe(s).length;
   const der = html`${solo && html`<button class="red" aria-label="Buscar" onClick=${() => setH('busca')}><${I} n="lupa"/></button>`}<button class="red" aria-label=${`Avisos: ${n}`} onClick=${() => setH('avisos')}><${I} n="campana"/>${n > 0 && html`<span class="glo" key=${n}>${n}</span>`}</button><button aria-label="Tu perfil" onClick=${() => setH('perfil')}><${Letra} q=${s.yo} n=${g.n} t="46"/></button>`;
   const V = { hoy: Hoy, prioridades: Prioridades, fabrica: Fabrica, negocio: Negocio, ruta: Ruta, puesto: Puesto, material: Material, pedidos: Pedidos, marcha: Marcha, clientes: Clientes, estudio: Estudio, calendario: Calendario }[v];
-  const pan = v === 'nota' ? html`<${Nota} key=${a} id=${a}/>` : v === 'seccion' && SECC[a] ? html`<${Seccion} key=${a} k=${a}/>` : v === 'casa' && APARADORAS[a] ? html`<${Casa} q=${a}/>` : v === 'cliente' && CLIENTES[a] ? html`<${Cliente} k=${a}/>` : v === 'pedido' ? html`<${Pedido} key=${a} id=${a}/>` : v === 'parada' ? html`<${Parada} key=${s.ruta.i}/>` : v === 'carga' ? html`<${Carga} c=${a} der=${der}/>` : V ? html`<${V} der=${der}/>` : html`<${Hoy} der=${der}/>`;
+  const pan = v === 'nota' ? html`<${Nota} key=${a} id=${a}/>` : v === 'seccion' && SECC[a] ? html`<${Seccion} key=${a} k=${a}/>` : v === 'casa' && APARADORAS[a] ? html`<${Casa} q=${a}/>` : v === 'cliente' && CLIENTES[a] ? html`<${Cliente} k=${a}/>` : v === 'pedido' ? html`<${Pedido} key=${a} id=${a}/>` : v === 'equipo' ? html`<${Equipo} der=${der}/>` : v === 'persona' ? html`<${Persona} key=${a} k=${a}/>` : v === 'parada' ? html`<${Parada} key=${s.ruta.i}/>` : v === 'carga' ? html`<${Carga} c=${a} der=${der}/>` : V ? html`<${V} der=${der}/>` : html`<${Hoy} der=${der}/>`;
   const oculto = v === 'parada', i = g.tabs.indexOf(tab), anch = innerWidth >= 900;
   return html`${(red === 'sin' || red === 'lento') && html`<p class="sinred" role="status">${red === 'sin' ? 'Sin conexión. Se enviará solo' : 'Enviando…'}</p>`}<main class=${'pan ' + (solo ? 'solo' : '')} style=${solo || oculto ? '--nav:0px' : ''}>${pan}</main>
     ${!solo && !oculto && html`<nav class="nav" aria-label="Secciones"><div class="caps cris"><span class="gota" style=${anch ? `translate:0 ${i * 100}%` : `width:calc((100% - 10px)/${g.tabs.length});translate:${i * 100}% 0`}/>${g.tabs.map(x => html`<button key=${x} class=${x === tab ? 'on' : ''} aria-current=${x === tab ? 'page' : null} onClick=${() => { if (v === x) scrollTo({ top: 0, behavior: 'smooth' }); else ir(x); }}><${I} n=${x} t="25" g=${x === tab ? 2.4 : 2}/>${TAB[x]}</button>`)}</div><button class="busca cris" aria-label="Buscar o preguntar" onClick=${() => setH('busca')}><${I} n="lupa" t="27" g="2.300"/></button></nav>`}
-    ${h === 'avisos' && html`<${Avisos} cierra=${() => setH(null)}/>`}${h === 'busca' && html`<${Pregunta} cierra=${() => setH(null)}/>`}${h === 'perfil' && html`<${Perfil} cierra=${() => setH(null)} equipo=${() => setH('equipo')}/>`}${h === 'equipo' && html`<${Equipo} cierra=${() => setH(null)}/>`}
+    ${h === 'avisos' && html`<${Avisos} cierra=${() => setH(null)}/>`}${h === 'busca' && html`<${Pregunta} cierra=${() => setH(null)}/>`}${h === 'perfil' && html`<${Perfil} cierra=${() => setH(null)}/>`}
     ${t && html`<div class="tos" role="status" key=${t.k}><span onClick=${st.cierra}>${t.m}</span>${t.des && html`<button onClick=${st.deshacer}><${I} n="des" t="19"/>Deshacer</button>`}</div>`}`;
 }
 render(html`<${App}/>`, document.getElementById('app'));

@@ -3,7 +3,7 @@ import { SECC, pasos, plan, estado, nota, dice } from './store.js';
 export * from './preact.js';
 /* ---------- navegación: la dirección siempre dice dónde estás ---------- */
 export const ruta = () => (location.hash.slice(1) || '').split('-');
-const HONDO = { hoy: 0, prioridades: 0, ruta: 0, fabrica: 0, negocio: 0, pedidos: 0, marcha: 0, clientes: 0, pedido: 1, estudio: 0, carga: 0, calendario: 0, puesto: 0, material: 0, seccion: 1, cliente: 1, casa: 1, parada: 1, nota: 2 };
+const HONDO = { hoy: 0, prioridades: 0, ruta: 0, fabrica: 0, negocio: 0, pedidos: 0, marcha: 0, clientes: 0, pedido: 1, equipo: 1, persona: 2, estudio: 0, carga: 0, calendario: 0, puesto: 0, material: 0, seccion: 1, cliente: 1, casa: 1, parada: 1, nota: 2 };
 let saltos = 0; // solo se vuelve atrás por pantallas de la app
 export function ir(h, el) {
   if (location.hash === '#' + h) return; saltos++;
