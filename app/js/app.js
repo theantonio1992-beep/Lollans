@@ -64,7 +64,7 @@ function Perfil({ cierra, equipo }) {
 }
 /* ---------- marco ---------- */
 function App() {
-  const [, f] = useState(0), [h, setH] = useState(null); useEffect(() => { const x = () => f(v => v + 1), y = () => { scrollTo(0, 0); setH(null); x(); }; const no = st.oir(x); addEventListener('hashchange', y); return () => { no(); removeEventListener('hashchange', y); }; }, []);
+  const [, f] = useState(0), [h, setH] = useState(null); useEffect(() => { const x = () => f(v => v + 1), y = () => { scrollTo(0, 0); setH(null); x(); }; const no = st.oir(x); x(); addEventListener('hashchange', y); return () => { no(); removeEventListener('hashchange', y); }; }, []);
   const s = st.estado(), g = s.yo && GENTE[s.yo], t = st.tostada(); nivel(s.oscuro);
   const ult = useRef(); if (!g) return html`<${Entrada}/>`;
   const red = st.red(); if (red === 'carga') return html`<main class="ent"><p role="status">Cargando…</p></main>`;
