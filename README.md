@@ -9,7 +9,20 @@ de pie y con las manos ocupadas.
 
 ## Estado
 
-Fase 0 — análisis. Todavía no hay código de aplicación.
+App en `app/`: funciona completa en el navegador con **datos de ejemplo**, guardados en cada dispositivo.
+Falta el servidor que comparta los datos entre personas.
+
+    cd app && python3 -m http.server 8000     # abrir http://localhost:8000
+
+| Archivo | Qué hace |
+|---|---|
+| `app/js/datos.js` | Personas, secciones, capacidades y datos de ejemplo |
+| `app/js/store.js` | Estado único, cálculos (qué llega al camión) y acciones |
+| `app/js/ui.js` | Piezas comunes: anillo de avance, hoja, iconos, navegación |
+| `app/js/direccion.js` | Hoy, Prioridades, Fábrica, Nota, Negocio |
+| `app/js/reparto.js` · `puesto.js` · `oficina.js` | Ruta y aparadoras · Puestos · Carga, Material, Pedidos, Clientes, Estudio |
+
+Las caras de las aparadoras son imágenes generadas, no personas reales.
 
 ## Documentación
 
