@@ -25,6 +25,9 @@ Falta el servidor que comparta los datos entre personas.
 
 Las caras de las aparadoras son imágenes generadas, no personas reales.
 
+El asistente (`app/js/asistente.js`, `voz.js`) usa el reconocimiento de voz del propio navegador y contesta por reglas
+con los datos de la app; no llama a ningún modelo de IA.
+
 ## Documentación
 
 | Documento | Contenido |

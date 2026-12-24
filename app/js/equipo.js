@@ -3,6 +3,7 @@ import { html, useState, useEffect, I, Letra, Chip, Cabeza, ir, num } from './ui
 import { GENTE, JEFE, SECC } from './datos.js';
 import * as st from './store.js';
 import * as nube from './nube.js';
+import { ordenes } from './asistente.js';
 import { proximas } from './calendario.js';
 const n1 = (n, u, m = u + 's') => `${num(n)} ${n === 1 ? u : m}`;
 /* pantalla: nombre, qué ve, qué puede hacer, cómo está ahora */
@@ -39,6 +40,7 @@ export function Persona({ k, der }) {
   return html`<${Cabeza} t=${g.n} sub=${g.p} atras="equipo" der=${html`<${Letra} q=${k} n=${g.n} t="54"/>`}/><div class="ancho"><div>
     <div class="h"><h2>${n1(g.tabs.length, 'pantalla')}</h2></div>${g.tabs.map(t => { const [nom, ve, hace, ya] = PANT[t], h = hace(k), a = ya(s, k); return html`<div class="pant" key=${t}><span class="sello visita" style="width:46px;height:46px"><${I} n=${t}/></span><div><b>${nom}</b>${a && html`<em>${a}</em>`}<dl><dt>Ve</dt><dd>${ve}</dd><dt>Puede</dt><dd>${h || 'Solo mirar'}</dd></dl></div></div>`; })}</div>
     <div><div class="h"><h2>Avisos que recibe</h2></div>${av.length ? html`<ul class="lista">${av.map(x => html`<li><${I} n="campana" t="20"/>${x}</li>`)}</ul>` : html`<p class="vacio">Ninguno</p>`}
+    <div class="h"><h2>Por voz puede</h2></div><ul class="lista">${ordenes(k).map(x => html`<li><${I} n="micro" t="20"/>${x}</li>`)}</ul>
     ${FALTA[k] && html`<div class="h"><h2>Todavía no tiene</h2></div><ul class="lista">${FALTA[k].map(x => html`<li><${I} n="reloj" t="20"/>${x}</li>`)}</ul>`}
     ${nube.conectada && html`<div class="h"><h2>Acceso</h2></div>${(mal || acc === 'mal') && html`<p class="mal" role="alert">No hay conexión. Prueba otra vez</p>`}<div class="dato"><span><b>${c ? html`<span class="cod">${c}</span>` : !acc || acc === 'mal' ? 'Entrada con clave' : acc[k] ? 'Ya entra' : 'Sin entrar'}</b><small>${c ? 'Vale 7 días, una sola vez' : 'El código sirve para poner su clave'}</small></span>${!c && html`<button class="bt m" onClick=${saca}>Código</button>`}</div>`}</div></div>`;
 }
