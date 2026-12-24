@@ -4,8 +4,9 @@ export * from './preact.js';
 /* ---------- navegación: la dirección siempre dice dónde estás ---------- */
 export const ruta = () => (location.hash.slice(1) || '').split('-');
 const HONDO = { hoy: 0, prioridades: 0, ruta: 0, fabrica: 0, negocio: 0, pedidos: 0, clientes: 0, estudio: 0, carga: 0, puesto: 0, material: 0, seccion: 1, cliente: 1, casa: 1, parada: 1, nota: 2 };
+let saltos = 0; // solo se vuelve atrás por pantallas de la app
 export function ir(h, el) {
-  if (location.hash === '#' + h) return;
+  if (location.hash === '#' + h) return; saltos++;
   const cambia = () => { location.hash = h; return new Promise(r => setTimeout(r, 30)); };
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return void cambia();
   const a = HONDO[ruta()[0]] ?? 0, b = HONDO[h.split('-')[0]] ?? 0;
@@ -37,7 +38,7 @@ export const Letra = ({ q, n, t = 40, col }) => html`<span class="letra" style=$
 /* ---------- piezas ---------- */
 export const Chip = ({ p, children }) => html`<span class=${'chip ' + p}>${p === 'tarde' ? html`<${I} n="reloj" t="15" g="2.500" />` : p === 'bien' ? html`<${I} n="ok" t="15" g="3" />` : p === 'justo' ? html`<${I} n="ojo" t="15" g="2.500" />` : null}<span>${children}</span></span>`;
 export function Cabeza({ t, sub, atras, der, img }) {
-  return html`<header class="cab">${atras && html`<button class="red" onClick=${() => history.length > 1 ? history.back() : ir(atras)} aria-label="Volver"><${I} n="atras" /></button>`}${img && html`<${Obj} n=${img} c="cabimg" />`}<div class="cabt"><h1>${t}</h1>${sub && html`<p>${sub}</p>`}</div><div class="cabd">${der}</div></header>`;
+  return html`<header class="cab">${atras && html`<button class="red" onClick=${() => { if (saltos > 0) { saltos--; history.back(); } else ir(atras); }} aria-label="Volver"><${I} n="atras" /></button>`}${img && html`<${Obj} n=${img} c="cabimg" />`}<div class="cabt"><h1>${t}</h1>${sub && html`<p>${sub}</p>`}</div><div class="cabd">${der}</div></header>`;
 }
 export function Hoja({ cierra, children, t }) {
   const r = useRef(), y = useRef(null), de = useRef();
