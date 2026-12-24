@@ -88,4 +88,4 @@ h2{font-size:22px;font-weight:800;letter-spacing:-.015em;line-height:1.15}.h{dis
 .solo .cab h1{font-size:25px}.solo .cab{gap:8px}
 @media(min-width:900px){.cam2{max-width:460px;margin:0 auto}}
 .clave{display:grid;gap:14px}.clave label{display:grid;gap:6px;font-size:16px;font-weight:600;color:var(--t2)}.clave input{height:56px;border:0;border-radius:18px;background:var(--c2);padding:0 18px;font-size:20px;color:var(--t)}.clave input[name=codigo]{text-transform:uppercase;letter-spacing:.14em}.mal{color:var(--r);font-size:16px;font-weight:600}.clave .mal{min-height:22px}.cod{font-size:20px;letter-spacing:.08em;user-select:all}
-.sinred{position:fixed;z-index:30;left:50%;translate:-50% 0;top:calc(env(safe-area-inset-top) + 8px);background:var(--t);color:var(--bg);border-radius:20px;padding:8px 16px;font-size:15px;font-weight:600;white-space:nowrap}
+.sinred{background:var(--t);color:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 8px;font-size:15px;font-weight:600;text-align:center}
