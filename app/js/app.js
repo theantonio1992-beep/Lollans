@@ -1,13 +1,15 @@
 import { html, render, useState, useEffect, useRef, I, Obj, Letra, Hoja, Fila, Cara, Anillo, ir, ruta, num, SECC } from './ui.js';
-import { GENTE, APARADORAS, CLIENTES, TAREA, nomDia } from './datos.js';
+import { GENTE, APARADORAS, CLIENTES, TAREA, nomDia, nomFecha, iso } from './datos.js';
 import * as st from './store.js';
 import * as nube from './nube.js';
 import { Hoy, Prioridades, Fabrica, Seccion, Nota, Negocio, Avisos } from './direccion.js';
 import { Puesto } from './puesto.js';
 import { Ruta, Parada, Casa } from './reparto.js';
-import { Carga, Material, Pedidos, Clientes, Cliente, Estudio } from './oficina.js';
-const TAB = { hoy: 'Hoy', prioridades: 'Prioridades', fabrica: 'Fábrica', negocio: 'Negocio', ruta: 'Ruta', pedidos: 'Pedidos', clientes: 'Clientes', estudio: 'Estudio', carga: 'Carga', puesto: 'Trabajo', material: 'Material' };
-const PADRE = { seccion: 'fabrica', nota: null, casa: 'ruta', parada: 'ruta', cliente: 'clientes' };
+import { Calendario, eventos } from './calendario.js';
+import { Carga, Material, Pedidos, Estudio } from './oficina.js';
+import { Marcha, Pedido, Clientes, Cliente } from './comercial.js';
+const TAB = { hoy: 'Hoy', prioridades: 'Prioridades', fabrica: 'Fábrica', negocio: 'Negocio', marcha: 'Pedidos', ruta: 'Ruta', pedidos: 'Pedidos', clientes: 'Clientes', estudio: 'Estudio', carga: 'Carga', calendario: 'Calendario', puesto: 'Trabajo', material: 'Material' };
+const PADRE = { calendario: 'hoy', seccion: 'fabrica', nota: null, casa: 'ruta', parada: 'ruta', cliente: 'marcha', clientes: 'marcha', pedido: 'marcha' };
 const nivel = o => o ? document.documentElement.setAttribute('data-o', '') : document.documentElement.removeAttribute('data-o');
 
 /* ---------- entrada ---------- */
@@ -39,9 +41,11 @@ function Equipo({ cierra }) {
 const limpio = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export function contesta(s, texto) {
   const q = limpio(texto), viva = s.notas.filter(n => n.i < 5), tarde = l => l.filter(n => st.plan(s, n).e === 'tarde').sort((a, b) => st.plan(s, a).mar - st.plan(s, b).mar);
+  const pd = q.match(/pedido\s*(\d{3})/); if (pd) { const p = st.enMarcha(s).find(x => x.id === pd[1]), e = s.pedidos.find(x => x.id === pd[1]); return p ? { t: `${CLIENTES[p.cli].n}, ${num(p.pares)} pares. Sale ${nomDia(p.d)}${p.e === 'tarde' ? ` y va ${st.horas(p.mar)} tarde` : ''}.`, l: p.l.slice(0, 3), b: ['Ver el pedido', 'pedido-' + p.id] } : { t: e ? `${CLIENTES[e.cli].n}, ${num(e.pares)} pares. Sin empezar.` : `No hay ningún pedido ${pd[1]}.` }; }
   const id = q.match(/\b(\d{3})(r?)\b/); if (id) { const n = st.nota(s, id[1] + id[2].toUpperCase()); if (n) { const p = st.plan(s, n), en = n.i === 1 && n.ap && !n.van ? 'casa de ' + APARADORAS[n.ap.q].c : SECC[st.donde(n)].n.toLowerCase(); return { t: `Está en ${en}. ${n.i >= 5 ? 'Lista para cargar' : p.e === 'tarde' ? 'Va ' + st.dice(p) : p.e === 'justo' ? 'Llega justo' : 'Llega a tiempo'}.`, l: [n] }; } return { t: `No hay ninguna nota ${id[1]}.` }; }
   const cl = Object.entries(CLIENTES).find(([, c]) => limpio(c.n).split(' ').some(w => w.length > 3 && q.includes(w)));
   if (cl) { const cam = Object.keys(s.camiones).find(c => s.camiones[c].cli === cl[0]), k = st.camion(s, cam), l = k.l.filter(n => n.i < 5), t = tarde(l); return { t: `Sale ${nomDia(k.d)} a las ${k.h}. Cargados ${k.car} de ${k.tot} bultos${t.length ? `; ${t.length} ${t.length > 1 ? 'notas no llegan' : 'nota no llega'}` : ''}.`, l: t.length ? t : l, b: ['Ver el camión', 'carga-' + cam] }; }
+  if (/calendario|agenda|visita|feria|\bcita/.test(q)) { const e = eventos(s).find(x => x.tipo !== 'camion' && !x.ok && (x.fin || x.f) >= iso(new Date())); return { t: e ? `Lo próximo, ${nomFecha(e.f)}: ${[e.t, CLIENTES[e.cli]?.n].filter(Boolean).join(', ')}.` : 'No hay nada apuntado.', b: ['Ver el calendario', 'calendario'] }; }
   const ap = Object.keys(APARADORAS).find(a => q.includes(limpio(APARADORAS[a].c)) || q.includes(a)); if (ap) { const c = st.casa(s, ap), l = [...c.recoger, ...c.fase]; return { t: l.length ? `Tiene ${st.suma(l)} pares en casa${c.recoger.length ? `, ${st.suma(c.recoger)} terminados` : ''}.` : 'No tiene faena.', l, q: ap, b: ['Ver su ficha', 'casa-' + ap] }; }
   if (/maquina|\bparad|averia|\biny-/.test(q)) { const m = s.maquinas.filter(x => x.e === 'parada'); return { t: m.length ? `${m.map(x => x.id).join(' y ')} parada: ${m[0].por.toLowerCase()}.` : 'Ninguna máquina parada.', b: ['Ver inyección', 'seccion-inyeccion'] }; }
   if (/tarde|retras|llega|urgen|priori/.test(q)) { const l = tarde(viva); return { t: l.length ? `${l.length} ${l.length > 1 ? 'notas no llegan' : 'nota no llega'} al camión.` : 'Todo llega al camión.', l }; }
@@ -72,13 +76,13 @@ function App() {
   if (v === 'puesto' && !g.tarea) v = g.tabs[0];
   if (g.tabs.includes(v)) ult.current = v; const tab = g.tabs.includes(v) ? v : g.tabs.includes(PADRE[v]) ? PADRE[v] : ult.current || g.tabs[0], solo = g.tabs.length < 2, n = st.avisosDe(s).length;
   const der = html`${solo && html`<button class="red" aria-label="Buscar" onClick=${() => setH('busca')}><${I} n="lupa"/></button>`}<button class="red" aria-label=${`Avisos: ${n}`} onClick=${() => setH('avisos')}><${I} n="campana"/>${n > 0 && html`<span class="glo" key=${n}>${n}</span>`}</button><button aria-label="Tu perfil" onClick=${() => setH('perfil')}><${Letra} q=${s.yo} n=${g.n} t="46"/></button>`;
-  const V = { hoy: Hoy, prioridades: Prioridades, fabrica: Fabrica, negocio: Negocio, ruta: Ruta, puesto: Puesto, material: Material, pedidos: Pedidos, clientes: Clientes, estudio: Estudio }[v];
-  const pan = v === 'nota' ? html`<${Nota} key=${a} id=${a}/>` : v === 'seccion' && SECC[a] ? html`<${Seccion} key=${a} k=${a}/>` : v === 'casa' && APARADORAS[a] ? html`<${Casa} q=${a}/>` : v === 'cliente' && CLIENTES[a] ? html`<${Cliente} k=${a}/>` : v === 'parada' ? html`<${Parada} key=${s.ruta.i}/>` : v === 'carga' ? html`<${Carga} c=${a} der=${der}/>` : V ? html`<${V} der=${der}/>` : html`<${Hoy} der=${der}/>`;
+  const V = { hoy: Hoy, prioridades: Prioridades, fabrica: Fabrica, negocio: Negocio, ruta: Ruta, puesto: Puesto, material: Material, pedidos: Pedidos, marcha: Marcha, clientes: Clientes, estudio: Estudio, calendario: Calendario }[v];
+  const pan = v === 'nota' ? html`<${Nota} key=${a} id=${a}/>` : v === 'seccion' && SECC[a] ? html`<${Seccion} key=${a} k=${a}/>` : v === 'casa' && APARADORAS[a] ? html`<${Casa} q=${a}/>` : v === 'cliente' && CLIENTES[a] ? html`<${Cliente} k=${a}/>` : v === 'pedido' ? html`<${Pedido} key=${a} id=${a}/>` : v === 'parada' ? html`<${Parada} key=${s.ruta.i}/>` : v === 'carga' ? html`<${Carga} c=${a} der=${der}/>` : V ? html`<${V} der=${der}/>` : html`<${Hoy} der=${der}/>`;
   const oculto = v === 'parada', i = g.tabs.indexOf(tab), anch = innerWidth >= 900;
   return html`${(red === 'sin' || red === 'lento') && html`<p class="sinred" role="status">${red === 'sin' ? 'Sin conexión. Se enviará solo' : 'Enviando…'}</p>`}<main class=${'pan ' + (solo ? 'solo' : '')} style=${solo || oculto ? '--nav:0px' : ''}>${pan}</main>
     ${!solo && !oculto && html`<nav class="nav" aria-label="Secciones"><div class="caps cris"><span class="gota" style=${anch ? `translate:0 ${i * 100}%` : `width:calc((100% - 10px)/${g.tabs.length});translate:${i * 100}% 0`}/>${g.tabs.map(x => html`<button key=${x} class=${x === tab ? 'on' : ''} aria-current=${x === tab ? 'page' : null} onClick=${() => { if (v === x) scrollTo({ top: 0, behavior: 'smooth' }); else ir(x); }}><${I} n=${x} t="25" g=${x === tab ? 2.4 : 2}/>${TAB[x]}</button>`)}</div><button class="busca cris" aria-label="Buscar o preguntar" onClick=${() => setH('busca')}><${I} n="lupa" t="27" g="2.300"/></button></nav>`}
     ${h === 'avisos' && html`<${Avisos} cierra=${() => setH(null)}/>`}${h === 'busca' && html`<${Pregunta} cierra=${() => setH(null)}/>`}${h === 'perfil' && html`<${Perfil} cierra=${() => setH(null)} equipo=${() => setH('equipo')}/>`}${h === 'equipo' && html`<${Equipo} cierra=${() => setH(null)}/>`}
-    ${t && html`<div class="tos" role="status" key=${t.k}><span onClick=${st.cierra}>${t.m}</span><button onClick=${st.deshacer}><${I} n="des" t="19"/>Deshacer</button></div>`}`;
+    ${t && html`<div class="tos" role="status" key=${t.k}><span onClick=${st.cierra}>${t.m}</span>${t.des && html`<button onClick=${st.deshacer}><${I} n="des" t="19"/>Deshacer</button>`}</div>`}`;
 }
 render(html`<${App}/>`, document.getElementById('app'));
 addEventListener('resize', () => dispatchEvent(new Event('ancho')));

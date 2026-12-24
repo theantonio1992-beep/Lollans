@@ -17,7 +17,7 @@ export const GENTE = {
   antonio: { n: 'Antonio', p: 'Dirección', tabs: ['hoy', 'prioridades', 'fabrica', 'negocio'] },
   jaime: { n: 'Jaime', p: 'Dirección y reparto', tabs: ['hoy', 'ruta', 'prioridades', 'fabrica'] },
   cati: { n: 'Cati', p: 'Pedidos', tabs: ['pedidos', 'prioridades', 'fabrica'] },
-  jonathan: { n: 'Jonathan', p: 'Clientes', tabs: ['clientes', 'estudio', 'carga'] },
+  jonathan: { n: 'Jonathan', p: 'Comercial', tabs: ['marcha', 'calendario', 'estudio', 'carga'] },
   marina: { n: 'Marina', p: 'Vías', tabs: ['puesto', 'material', 'carga'], tarea: 'vias' },
   ruben: { n: 'Rubén', p: 'Corte de tejido', tabs: ['puesto'], tarea: 'tejido' },
   juancarlos: { n: 'Juan Carlos', p: 'Corte de plantas', tabs: ['puesto'], tarea: 'plantas' },
@@ -43,9 +43,17 @@ export function nomDia(k) {
   if (k <= 0) return 'hoy'; const d = dia(k), h = dia(0), dif = Math.round((d - h) / 864e5);
   return dif === 1 ? 'mañana' : ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate();
 }
+// Fechas de calendario como texto: 2026-12-24
+export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function nomFecha(f) {
+  const [a, m, d] = f.split('-').map(Number), x = new Date(a, m - 1, d), dif = Math.round((x - dia(0)) / 864e5);
+  return dif === 0 ? 'hoy' : dif === 1 ? 'mañana' : `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][x.getDay()]} ${d} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][m - 1]}`;
+}
 const curva = [.1, .15, .2, .2, .2, .15], T0 = [36, 37, 38, 39, 40, 41];
 const tallas = p => { let r = p; return T0.map((t, i) => { const v = i === 5 ? r : Math.round(p * curva[i] / 2) * 2; r -= v; return [t, v]; }).filter(x => x[1] > 0); };
-const N = (id, m, z, cam, ruta, i, pares, x = {}) => ({ id, m, z, cam, ruta, i, pares, s: tallas(pares), t: {}, log: [], ...x });
+// Un pedido puede llevar varias notas, una por modelo
+const PED = { c1: '088', c2: '089', c3: '090', c4: '092', 344: '091', 347: '091', 352: '091' };
+const N = (id, m, z, cam, ruta, i, pares, x = {}) => ({ id, ped: PED[id] || PED[cam], m, z, cam, ruta, i, pares, s: tallas(pares), t: {}, log: [], ...x });
 export function inicio() {
   const ya = Date.now(), H = 36e5;
   return {
@@ -97,7 +105,11 @@ export function inicio() {
       { id: 'a6', tipo: 'pasa', nota: '346', a: 'aparado', de: 'Rubén', para: ['jaime'], t: ya - 5 * H },
       { id: 'a7', tipo: 'pasa', nota: '345', a: 'inyeccion', de: 'Jaime', para: ['coronel', 'antonio'], t: ya - 6 * H }
     ],
-    disenos: []
+    disenos: [], logos: {},
+    citas: [
+      { id: 'c1', tipo: 'visita', cli: 'confort', t: '', f: iso(dia(1)), h: '10:00', fin: '' }, { id: 'c2', tipo: 'muestra', cli: 'douce', t: 'Enviar 2 pares de cuadros', f: iso(dia(3)), h: '', fin: '' },
+      { id: 'c3', tipo: 'otro', cli: 'nordika', t: 'Llamar por la reposición', f: iso(dia(3)), h: '12:30', fin: '' }, { id: 'c4', tipo: 'feria', cli: '', t: 'Feria de calzado', f: iso(dia(14)), h: '', fin: iso(dia(16)) }
+    ]
   };
 }
 export const SEMANAS = [1980, 2210, 2105, 2340, 2160, 2420, 2290, 1740], OBJ = 2300;

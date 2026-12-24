@@ -20,7 +20,8 @@ Falta el servidor que comparta los datos entre personas.
 | `app/js/store.js` | Estado único, cálculos (qué llega al camión) y acciones |
 | `app/js/ui.js` | Piezas comunes: anillo de avance, hoja, iconos, navegación |
 | `app/js/direccion.js` | Hoy, Prioridades, Fábrica, Nota, Negocio |
-| `app/js/reparto.js` · `puesto.js` · `oficina.js` | Ruta y aparadoras · Puestos · Carga, Material, Pedidos, Clientes, Estudio |
+| `app/js/reparto.js` · `puesto.js` · `oficina.js` | Ruta y aparadoras · Puestos · Carga, Material, Pedidos, Estudio |
+| `app/js/comercial.js` · `calendario.js` | Pedidos en marcha, clientes y logotipos · Calendario de citas y camiones |
 
 Las caras de las aparadoras son imágenes generadas, no personas reales.
 

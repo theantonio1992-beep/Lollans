@@ -3,7 +3,7 @@ import { SECC, pasos, plan, estado, nota, dice } from './store.js';
 export * from './preact.js';
 /* ---------- navegación: la dirección siempre dice dónde estás ---------- */
 export const ruta = () => (location.hash.slice(1) || '').split('-');
-const HONDO = { hoy: 0, prioridades: 0, ruta: 0, fabrica: 0, negocio: 0, pedidos: 0, clientes: 0, estudio: 0, carga: 0, puesto: 0, material: 0, seccion: 1, cliente: 1, casa: 1, parada: 1, nota: 2 };
+const HONDO = { hoy: 0, prioridades: 0, ruta: 0, fabrica: 0, negocio: 0, pedidos: 0, marcha: 0, clientes: 0, pedido: 1, estudio: 0, carga: 0, calendario: 0, puesto: 0, material: 0, seccion: 1, cliente: 1, casa: 1, parada: 1, nota: 2 };
 let saltos = 0; // solo se vuelve atrás por pantallas de la app
 export function ir(h, el) {
   if (location.hash === '#' + h) return; saltos++;
@@ -17,8 +17,8 @@ export function ir(h, el) {
 /* ---------- iconos ---------- */
 const P = {
   hoy: 'M4 11.500 12 4l8 7.500V20h-5.500v-5h-5v5H4z', prioridades: 'M4 18h5M4 12h9M4 6h13M17 21V11m0 0-3.500 3.500M17 11l3.500 3.500', fabrica: 'M3 20V9l6 4V9l6 4V4h6v16zM8 20v-3m5 3v-3m4 3v-3', negocio: 'M5 20v-7M12 20V4M19 20v-10',
-  ruta: 'M6 19a2.500 2.500 0 1 0 0-.01M18 8a2.500 2.500 0 1 0 0-.01M8.500 18.500H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500', pedidos: 'M6 3h9l4 4v14H6zM9.500 11h6M9.500 15h6', clientes: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-3.500 2.700-6 6-6s6 2.500 6 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c1.900.9 3 2.900 3 5.500',
-  estudio: 'M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3', carga: 'M2 6h12v11H2zM14 10h4.500L22 13.500V17h-8M6 19.500a2 2 0 1 0 0-.01M18 19.500a2 2 0 1 0 0-.01', puesto: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.500l6 3.500-6 3.500z', material: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9',
+  ruta: 'M6 19a2.500 2.500 0 1 0 0-.01M18 8a2.500 2.500 0 1 0 0-.01M8.500 18.500H15a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h6.500', marcha: 'M6 3h9l4 4v14H6zM9.500 11h6M9.500 15h6', pedidos: 'M6 3h9l4 4v14H6zM9.500 11h6M9.500 15h6', clientes: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-3.500 2.700-6 6-6s6 2.500 6 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c1.900.9 3 2.900 3 5.500',
+  calendario: 'M4 6h16v14H4zM4 10.500h16M8.500 3.500V8M15.500 3.500V8M8.500 15h.01M12 15h.01M15.500 15h.01', estudio: 'M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3', carga: 'M2 6h12v11H2zM14 10h4.500L22 13.500V17h-8M6 19.500a2 2 0 1 0 0-.01M18 19.500a2 2 0 1 0 0-.01', puesto: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.500l6 3.500-6 3.500z', material: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9',
   lupa: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500 20 20', campana: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', atras: 'M15 5l-7 7 7 7', sig: 'M9 5l7 7-7 7', sube: 'M12 20V5M5.500 11.500 12 5l6.500 6.500', ok: 'M5 12.500l4.500 4.500L19 7.500', x: 'M6 6l12 12M18 6 6 18',
   mas: 'M12 5v14M5 12h14', menos: 'M5 12h14', pausa: 'M8 5v14M16 5v14', play: 'M8 5l11 7-11 7z', ojo: 'M12 8v5M12 16.500v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', sol: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z', luna: 'M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z', des: 'M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H9', envia: 'M4 12h15M13 6l6 6-6 6', reloj: 'M12 7v5l3.500 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', casa: 'M4 11.500 12 4l8 7.500V20H4z'
 };

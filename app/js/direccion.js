@@ -50,7 +50,7 @@ export function Hoy({ der }) {
   const s = st.estado(), f = new Date(), txt = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][f.getDay()] + ' ' + f.getDate(), n = st.avisosDe(s).filter(st.decide).length;
   return html`<${Cabeza} t="Hoy" sub=${txt} der=${der}/><div class="ancho"><div>
     ${n > 0 && html`<div class="h" style="margin-top:6px"><h2>${n} por resolver</h2></div>`}<${Mazo}/></div>
-    <div><div class="h" style="margin-top:44px"><h2>Próximos camiones</h2></div><div class="sal">${Object.keys(s.camiones).slice(0, 3).map(c => { const k = camion(s, c), vivos = k.l.filter(x => x.i < 5), ts = vivos.map(x => plan(s, x)), t = ts.filter(p => p.e === 'tarde').length, j = ts.filter(p => p.e === 'justo').length;
+    <div><div class="h" style="margin-top:44px"><h2>Próximos camiones</h2><button class="bt m" onClick=${() => ir('calendario')}><${I} n="calendario" t="20"/>Calendario</button></div><div class="sal">${Object.keys(s.camiones).slice(0, 3).map(c => { const k = camion(s, c), vivos = k.l.filter(x => x.i < 5), ts = vivos.map(x => plan(s, x)), t = ts.filter(p => p.e === 'tarde').length, j = ts.filter(p => p.e === 'justo').length;
       return html`<button key=${c} onClick=${() => ir('carga-' + c)}><span class="salt"><span><b>${CLIENTES[k.cli].n}</b><br/><small>Sale ${nomDia(k.d)}, ${k.h}</small></span><${Chip} p=${t ? 'tarde' : j ? 'justo' : 'bien'}>${t ? `${t} no ${t > 1 ? 'llegan' : 'llega'}` : j ? `${j} ${j > 1 ? 'justas' : 'justa'}` : 'Llega todo'}</${Chip}></span><span class="anis">${k.l.sort((a, b) => plan(s, a).mar - plan(s, b).mar).map(x => html`<${Anillo} key=${x.id} n=${x} t="56"/>`)}</span></button>`; })}</div></div></div>`;
 }
 

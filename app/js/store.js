@@ -9,7 +9,11 @@ const leer = () => { const x = lee(K); return x && x.v === 1 ? x : null; };
 const guardar = () => { pone(K, S); if (nube.conectada) { pone(KN, N); if (N.base || N.vacio) enviaPronto(); } };
 /* Los días de los camiones y de las aparadoras avanzan solos con el calendario. */
 const DIA = 864e5, fecha = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DIA; };
-const alDia = s => { const h = fecha(), k = h - (s.dia ?? h); if (s.dia === h || k < 0) return s; s = structuredClone(s); s.dia = h; if (k) { Object.values(s.camiones).forEach(c => { c.d = Math.max(0, c.d - k); }); s.notas.forEach(n => { if (n.ap) n.ap.d += k; }); } return s; };
+// Los camiones cuentan días laborables: el fin de semana no los acerca. (El día 0 de la cuenta fue jueves.)
+const labor = (a, b) => { let n = 0; for (let x = a + 1; x <= b; x++) if ((x + 4) % 7 % 6) n++; return n; };
+// Datos guardados antes de que hubiera calendario y número de pedido: eran los de ejemplo, se completan con ellos.
+const completa = s => { if (s.citas) return s; const i = inicio(), ped = Object.fromEntries(i.notas.map(n => [n.id, n.ped])); return { ...s, citas: i.citas, logos: s.logos || {}, notas: s.notas.map(n => ({ ...n, ped: n.ped || ped[n.id] || ped[n.rep] })) }; };
+const alDia = s => { s = completa(s); const h = fecha(), k = h - (s.dia ?? h); if (s.dia === h || k < 0) return s; s = structuredClone(s); s.dia = h; if (k) { const l = labor(h - k, h); Object.values(s.camiones).forEach(c => { c.d = Math.max(0, c.d - l); }); s.notas.forEach(n => { if (n.ap) n.ap.d += k; }); } return s; };
 let S = alDia(leer() || inicio()), previo = null, tras = null, aviso = null, reloj;
 export const estado = () => S, tostada = () => aviso;
 export const oir = f => (oyentes.add(f), () => oyentes.delete(f));
@@ -96,6 +100,16 @@ export const decide = a => a.tipo !== 'pasa' && a.tipo !== 'info';
 export const bultos = n => Math.ceil(n.pares / 12);
 export const camion = (s, c) => { const l = s.notas.filter(n => n.cam === c && !n.fuera); return { ...s.camiones[c], id: c, l, tot: l.reduce((a, n) => a + bultos(n), 0), car: l.reduce((a, n) => a + (n.car || 0), 0) }; };
 export const casa = (s, q) => ({ q, ...APARADORAS[q], recoger: s.notas.filter(n => n.i === 1 && n.ap?.q === q && n.ap.f >= 5 && !n.van), fase: s.notas.filter(n => n.i === 1 && n.ap?.q === q && n.ap.f < 5), dejar: s.notas.filter(n => n.i === 1 && !n.ap && n.para === q) });
+// Pedidos en marcha: las notas de un mismo pedido, con lo peor primero.
+export function enMarcha(s) {
+  const g = new Map(); s.notas.filter(n => !n.fuera).forEach(n => { const k = n.ped || n.cam; g.set(k, [...g.get(k) || [], n]); });
+  return [...g].map(([id, l]) => {
+    const c = s.camiones[l[0].cam], own = l.filter(n => !n.rep), ps = l.filter(n => n.i < 5).map(n => plan(s, n)), mar = Math.min(9, ...ps.map(p => p.mar)), pares = suma(own), mod = new Map();
+    own.forEach(n => { const m = mod.get(n.m) || { m: n.m, z: n.z, pares: 0 }; m.pares += n.pares; mod.set(n.m, m); });
+    const ids = l.map(n => n.id), inc = [...s.avisos.filter(a => a.tipo === 'falta' && !a.ok && ids.includes(a.nota)).map(a => ({ k: a.id, nota: a.nota, t: `Faltan ${a.c} pares de la ${a.talla}`, d: `${nota(s, a.nota).m} · ${a.que}`, h: a.t })), ...l.filter(n => n.rep && n.i < 5).map(n => ({ k: n.id, nota: n.id, t: `Se repiten ${n.pares} pares`, d: `${n.m} · en ${SECC[donde(n)].n.toLowerCase()}` }))];
+    return { id, num: l[0].ped || 'sin número', cam: l[0].cam, cli: l[0].cli || c.cli, d: c.d, h: c.h, l: [...l].sort((a, b) => a.i - b.i), pares, hechos: suma(own.filter(n => n.i >= 5)), av: own.reduce((a, n) => a + n.pares * (n.i >= 5 ? 1 : (n.i + avance(n)) / 5), 0) / pares, modelos: [...mod.values()], mar, e: mar < 0 ? 'tarde' : mar < .5 ? 'justo' : 'bien', listo: !ps.length, inc };
+  }).sort((a, b) => a.mar - b.mar || a.d - b.d);
+}
 export const cola = (s, t) => enSec(s, TAREA[t].s).filter(n => n.t[t]?.e !== 'hecho');
 export const msDe = x => (x?.ms || 0) + (x?.e === 'marcha' ? Date.now() - x.t0 : 0);
 
@@ -120,7 +134,7 @@ export const aRuta = a => listo(a.id, s => { const q = nota(s, a.nota).ap?.q, o 
 export const pideMat = (id, av) => act(s => { s.material.find(m => m.id === id).pedido = true; s.avisos.forEach(a => { if (a.mat === id) a.ok = Date.now(); }); }, 'Pedido al proveedor');
 export const mueveMat = (id, d) => act(s => { const m = s.material.find(x => x.id === id); m.q = Math.max(0, m.q + d); if (d > 0) delete m.pedido; });
 export const cargar = (id, d) => act(s => { const n = nota(s, id); n.car = Math.max(0, Math.min(bultos(n), (n.car || 0) + d)); const k = camion(s, n.cam); if (k.car >= k.tot) s.avisos.forEach(a => { if (a.tipo === 'camion' && a.cam === n.cam) a.ok = Date.now(); }); });
-export const lanzar = id => act(s => { const p = s.pedidos.find(x => x.id === id); s.pedidos = s.pedidos.filter(x => x !== p); const base = inicio().notas[0], num = String(Math.max(...s.notas.map(n => parseInt(n.id))) + 1); const cur = [.1, .15, .2, .2, .2, .15]; let r = p.pares; const n = { ...base, id: num, m: p.m, z: p.z, cam: p.cam, ruta: p.ruta, i: 0, pares: p.pares, para: 'reme', t: {}, log: [], s: [36, 37, 38, 39, 40, 41].map((t, i) => { const v = i === 5 ? r : Math.round(p.pares * cur[i] / 2) * 2; r -= v; return [t, v]; }) }; s.notas.push(n); apunta(s, n, 'Sale del pedido ' + p.id); nuevo(s, { tipo: 'pasa', nota: num, a: 'corte', para: ['ruben', 'juancarlos', 'antonio'] }); return num; }, 'En la cola de corte');
+export const lanzar = id => act(s => { const p = s.pedidos.find(x => x.id === id); s.pedidos = s.pedidos.filter(x => x !== p); const base = inicio().notas[0], num = String(Math.max(...s.notas.map(n => parseInt(n.id))) + 1); const cur = [.1, .15, .2, .2, .2, .15]; let r = p.pares; const n = { ...base, id: num, ped: p.id, cli: p.cli, m: p.m, z: p.z, cam: p.cam, ruta: p.ruta, i: 0, pares: p.pares, para: 'reme', t: {}, log: [], s: [36, 37, 38, 39, 40, 41].map((t, i) => { const v = i === 5 ? r : Math.round(p.pares * cur[i] / 2) * 2; r -= v; return [t, v]; }) }; s.notas.push(n); apunta(s, n, 'Sale del pedido ' + p.id); nuevo(s, { tipo: 'pasa', nota: num, a: 'corte', para: ['ruben', 'juancarlos', 'antonio'] }); return num; }, 'En la cola de corte');
 export const reclama = (id, k) => act(s => { s.pedidos.find(p => p.id === id).mat[k] = 2; }, `Reclamado: ${k}`);
 export const llegaMat = (id, k) => act(s => { s.pedidos.find(p => p.id === id).mat[k] = 1; }, `Ha llegado: ${k}`);
 export const tarea = id => act(s => { const t = s.tareas.find(x => x.id === id); t.e = (t.e + 1) % 3; });
@@ -134,6 +148,11 @@ export const ponFase = (id, f) => act(s => { const n = nota(s, id); n.ap.f = f; 
 export const sigueRuta = () => act(s => { s.ruta.i++; });
 export const cierraRuta = rv => act(s => { s.notas.filter(n => n.van).forEach(n => { if (rv[n.id]) nuevo(s, { tipo: 'falta', nota: n.id, talla: n.s[0][0], c: rv[n.id], que: 'Defecto de aparado', para: ['antonio', 'cati'] }); delete n.van; pasa(s, n); }); s.ruta.i = 0; });
 export const guardaDiseno = d => act(s => { s.disenos.unshift({ ...d, id: Date.now() }); }, 'Muestra guardada');
+export const ponLogo = (k, x) => act(s => { (s.logos ||= {})[k] = x; }, 'Logotipo guardado');
+export const avisa = m => { aviso = { m, k: Date.now() }; clearTimeout(reloj); reloj = setTimeout(cierra, 4600); emite(); };
+export const guardaCita = ({ id, ...x }) => act(s => { const c = id && s.citas.find(y => y.id === id); if (c) Object.assign(c, x); else s.citas.push({ ...x, id: 'c' + Date.now() + Math.random().toString(36).slice(2, 6) }); }, id ? 'Cita cambiada' : 'Cita guardada');
+export const borraCita = id => act(s => { s.citas = s.citas.filter(c => c.id !== id); }, 'Cita borrada');
+export const citaHecha = id => act(s => { const c = s.citas.find(x => x.id === id); c.ok = !c.ok; });
 export const entrar = yo => act(s => { s.yo = yo; });
 export const tema = o => act(s => { s.oscuro = o; });
 export { SECC };
