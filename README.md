@@ -50,3 +50,10 @@ el Sistema Operativo Empresarial (secciones 00–11 y sus seis bases maestras),
 el Manual Operativo de Monday.com, la guía del equipo de corte, la página
 Organización con Monday, la Documentación general por secciones y el Flujo de
 Producción de la fábrica.
+
+## Servidor
+
+- `app/js/config.js` vacío = datos de ejemplo guardados en el móvil. Al desplegar se sustituye por `{ url, clave }` (clave pública de Supabase, nunca la de servicio).
+- `app/js/nube.js`: entrada con clave y estado compartido (`app_state`, fila `fabrica`) con número de versión.
+- `app/js/mezcla.js`: une los cambios de dos personas sobre la misma versión.
+- Alta de personas: Dirección saca un código de un solo uso en Perfil → Equipo; la función `activar` lo cambia por la clave que elige cada uno.

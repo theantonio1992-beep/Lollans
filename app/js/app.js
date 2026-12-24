@@ -1,6 +1,7 @@
 import { html, render, useState, useEffect, useRef, I, Obj, Letra, Hoja, Fila, Cara, Anillo, ir, ruta, num, SECC } from './ui.js';
 import { GENTE, APARADORAS, CLIENTES, TAREA, nomDia } from './datos.js';
 import * as st from './store.js';
+import * as nube from './nube.js';
 import { Hoy, Prioridades, Fabrica, Seccion, Nota, Negocio, Avisos } from './direccion.js';
 import { Puesto } from './puesto.js';
 import { Ruta, Parada, Casa } from './reparto.js';
@@ -11,7 +12,28 @@ const nivel = o => o ? document.documentElement.setAttribute('data-o', '') : doc
 
 /* ---------- entrada ---------- */
 const IMG = { antonio: 'almacen', jaime: 'furgoneta', cati: 'faena', jonathan: 'casa', marina: 'vias', ruben: 'corte', juancarlos: 'corte', coronel: 'inyeccion', alhama: 'vulcanizado', jordi: 'embalaje', manolo: 'camion' };
-const Entrada = () => html`<main class="ent"><h1>¿Quién eres?</h1><div class="quien">${Object.entries(GENTE).map(([k, g], i) => html`<button key=${k} style=${`--i:${i}`} onClick=${() => { st.entrar(k); location.hash = g.tabs[0]; scrollTo(0, 0); }}><b>${g.n}</b><small>${g.p}</small><${Obj} n=${IMG[k]}/></button>`)}</div><p style="margin-top:22px;color:var(--t2);font-size:15px">Datos de ejemplo</p></main>`;
+const va = k => { location.hash = GENTE[k].tabs[0]; scrollTo(0, 0); };
+const FALLO = { codigo: 'Ese código no vale o ha caducado', clave: 'La clave necesita 8 letras o números', perfil: 'Este usuario está desactivado' };
+function Clave({ q, cierra }) {
+  const [nuevo, setN] = useState(false), [mal, setMal] = useState(''), [va1, setVa] = useState(false);
+  const manda = async e => {
+    e.preventDefault(); if (va1) return; const f = new FormData(e.target), clave = f.get('clave'); setMal(''); setVa(true);
+    try { if (nuevo) { await nube.activa(q, f.get('codigo'), clave); setN(false); } await st.abre(q, clave); va(q); }
+    catch (x) { setMal(FALLO[x.message] || (x.estado === 400 ? 'La clave no es esa' : x.estado === 429 ? 'Demasiados intentos. Espera un minuto' : 'No hay conexión. Prueba otra vez')); setVa(false); }
+  };
+  return html`<${Hoja} cierra=${cierra} t=${GENTE[q].n}><form class="clave" onSubmit=${manda}><input type="text" name="username" autocomplete="username" value=${q} hidden/>
+    ${nuevo && html`<label>Código<input name="codigo" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="8"/></label>`}
+    <label>${nuevo ? 'Elige tu clave' : 'Clave'}<input key=${nuevo} name="clave" type="password" required minlength=${nuevo ? 8 : 1} autocomplete=${nuevo ? 'new-password' : 'current-password'}/></label>
+    <p class="mal" role="alert">${mal}</p><button class="bt p g w" disabled=${va1}>${va1 ? 'Entrando…' : 'Entrar'}</button>
+    <button type="button" class="bt w" onClick=${() => { setN(!nuevo); setMal(''); }}>${nuevo ? 'Ya tengo clave' : 'Primera vez u olvidé la clave'}</button></form></${Hoja}>`;
+}
+function Entrada() { const [q, setQ] = useState(null); return html`<main class="ent"><h1>¿Quién eres?</h1><div class="quien">${Object.entries(GENTE).map(([k, g], i) => html`<button key=${k} style=${`--i:${i}`} onClick=${() => nube.conectada ? setQ(k) : (st.entrar(k), va(k))}><b>${g.n}</b><small>${g.p}</small><${Obj} n=${IMG[k]}/></button>`)}</div>${!nube.conectada && html`<p style="margin-top:22px;color:var(--t2);font-size:15px">Datos de ejemplo</p>`}${q && html`<${Clave} key=${q} q=${q} cierra=${() => setQ(null)}/>`}</main>`; }
+/* Dirección da a cada persona un código de un solo uso para su primera entrada. */
+function Equipo({ cierra }) {
+  const [l, setL] = useState(null), [c, setC] = useState({}), [mal, setMal] = useState(false); useEffect(() => { nube.equipo().then(r => setL(Object.fromEntries(r.map(x => [x.persona, x.activa]))), () => setMal(true)); }, []);
+  const saca = async k => { setMal(false); try { const v = await nube.codigo(k); setC(x => ({ ...x, [k]: v })); } catch { setMal(true); } };
+  return html`<${Hoja} cierra=${cierra} t="Equipo">${mal && html`<p class="mal" role="alert">No hay conexión. Prueba otra vez</p>`}${l && Object.entries(GENTE).map(([k, g]) => html`<div class="dato" key=${k}><${Letra} q=${k} n=${g.n} t="46"/><span><b>${g.n}</b><small>${c[k] ? 'Vale 7 días, una sola vez' : l[k] ? 'Ya entra' : 'Sin entrar'}</small></span>${c[k] ? html`<b class="cod">${c[k]}</b>` : html`<button class="bt m" aria-label=${'Código para ' + g.n} onClick=${() => saca(k)}>Código</button>`}</div>`)}</${Hoja}>`;
+}
 
 /* ---------- buscar y preguntar: una línea de respuesta y lo que hay que ver ---------- */
 const limpio = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -37,14 +59,15 @@ function Pregunta({ cierra }) {
     ${res ? html`<div class="res" aria-live="polite"><div style="display:flex;gap:12px;align-items:center">${res.q && html`<${Cara} q=${res.q} t="56"/>`}<p class="dijo">${res.t}</p></div>${res.l?.slice(0, 3).map(n => html`<${Fila} key=${n.id} n=${n} on=${() => va('nota-' + n.id)}/>`)}${res.b && html`<button class="bt w" style="margin-top:8px" onClick=${() => va(res.b[1])}>${res.b[0]}</button>`}</div>`
       : html`<div class="sug">${['¿Qué no llega?', 'Próximo camión', 'Ana Belén', '¿Dónde hay atasco?', 'Máquinas paradas'].map(x => html`<button onClick=${() => setQ(x)}>${x}</button>`)}</div>`}</${Hoja}>`;
 }
-function Perfil({ cierra }) {
-  const s = st.estado(), g = GENTE[s.yo]; return html`<${Hoja} cierra=${cierra} t=${g.n}><button class="dato" onClick=${() => st.tema(!s.oscuro)}><${I} n=${s.oscuro ? 'sol' : 'luna'}/><span><b>${s.oscuro ? 'Pasar a claro' : 'Pasar a oscuro'}</b></span></button><button class="dato" onClick=${() => { st.entrar(null); cierra(); }}><${I} n="clientes"/><span><b>Cambiar de persona</b></span></button><button class="dato" onClick=${() => { st.reinicia(); cierra(); }}><${I} n="des"/><span><b>Volver a los datos de ejemplo</b></span></button></${Hoja}>`;
+function Perfil({ cierra, equipo }) {
+  const [queda, setQueda] = useState(false), s = st.estado(), g = GENTE[s.yo]; return html`<${Hoja} cierra=${cierra} t=${g.n}><button class="dato" onClick=${() => st.tema(!s.oscuro)}><${I} n=${s.oscuro ? 'sol' : 'luna'}/><span><b>${s.oscuro ? 'Pasar a claro' : 'Pasar a oscuro'}</b></span></button>${nube.conectada ? html`${s.yo === 'antonio' && html`<button class="dato" onClick=${equipo}><${I} n="clientes"/><span><b>Equipo</b><small>Dar acceso a cada persona</small></span></button>`}<button class="dato" onClick=${async () => { if (await st.sal()) cierra(); else setQueda(true); }}><${I} n="clientes"/><span><b>Cerrar sesión</b>${queda && html`<small class="mal" role="alert">Quedan cambios sin enviar. Espera a tener conexión</small>`}</span></button>` : html`<button class="dato" onClick=${() => { st.entrar(null); cierra(); }}><${I} n="clientes"/><span><b>Cambiar de persona</b></span></button><button class="dato" onClick=${() => { st.reinicia(); cierra(); }}><${I} n="des"/><span><b>Volver a los datos de ejemplo</b></span></button>`}</${Hoja}>`;
 }
 /* ---------- marco ---------- */
 function App() {
   const [, f] = useState(0), [h, setH] = useState(null); useEffect(() => { const x = () => f(v => v + 1), y = () => { scrollTo(0, 0); setH(null); x(); }; const no = st.oir(x); addEventListener('hashchange', y); return () => { no(); removeEventListener('hashchange', y); }; }, []);
   const s = st.estado(), g = s.yo && GENTE[s.yo], t = st.tostada(); nivel(s.oscuro);
   const ult = useRef(); if (!g) return html`<${Entrada}/>`;
+  const red = st.red(); if (red === 'carga') return html`<main class="ent"><p role="status">Cargando…</p></main>`;
   let [v, a] = ruta(); if (!v || !(v in TAB || v in PADRE)) v = g.tabs[0];
   if (v === 'puesto' && !g.tarea) v = g.tabs[0];
   if (g.tabs.includes(v)) ult.current = v; const tab = g.tabs.includes(v) ? v : g.tabs.includes(PADRE[v]) ? PADRE[v] : ult.current || g.tabs[0], solo = g.tabs.length < 2, n = st.avisosDe(s).length;
@@ -54,7 +77,8 @@ function App() {
   const oculto = v === 'parada', i = g.tabs.indexOf(tab), anch = innerWidth >= 900;
   return html`<main class=${'pan ' + (solo ? 'solo' : '')} style=${solo || oculto ? '--nav:0px' : ''}>${pan}</main>
     ${!solo && !oculto && html`<nav class="nav" aria-label="Secciones"><div class="caps cris"><span class="gota" style=${anch ? `translate:0 ${i * 100}%` : `width:calc((100% - 10px)/${g.tabs.length});translate:${i * 100}% 0`}/>${g.tabs.map(x => html`<button key=${x} class=${x === tab ? 'on' : ''} aria-current=${x === tab ? 'page' : null} onClick=${() => { if (v === x) scrollTo({ top: 0, behavior: 'smooth' }); else ir(x); }}><${I} n=${x} t="25" g=${x === tab ? 2.4 : 2}/>${TAB[x]}</button>`)}</div><button class="busca cris" aria-label="Buscar o preguntar" onClick=${() => setH('busca')}><${I} n="lupa" t="27" g="2.300"/></button></nav>`}
-    ${h === 'avisos' && html`<${Avisos} cierra=${() => setH(null)}/>`}${h === 'busca' && html`<${Pregunta} cierra=${() => setH(null)}/>`}${h === 'perfil' && html`<${Perfil} cierra=${() => setH(null)}/>`}
+    ${h === 'avisos' && html`<${Avisos} cierra=${() => setH(null)}/>`}${h === 'busca' && html`<${Pregunta} cierra=${() => setH(null)}/>`}${h === 'perfil' && html`<${Perfil} cierra=${() => setH(null)} equipo=${() => setH('equipo')}/>`}${h === 'equipo' && html`<${Equipo} cierra=${() => setH(null)}/>`}
+    ${(red === 'sin' || red === 'lento') && html`<p class="sinred" role="status">${red === 'sin' ? 'Sin conexión. Se enviará solo' : 'Enviando…'}</p>`}
     ${t && html`<div class="tos" role="status" key=${t.k}><span onClick=${st.cierra}>${t.m}</span><button onClick=${st.deshacer}><${I} n="des" t="19"/>Deshacer</button></div>`}`;
 }
 render(html`<${App}/>`, document.getElementById('app'));

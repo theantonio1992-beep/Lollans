@@ -1,21 +1,63 @@
 // Estado único de la app. Todas las pantallas leen de aquí, así ninguna cifra puede discrepar.
-// Para conectar un servidor basta con sustituir leer() y guardar().
+// Sin servidor se guarda en este móvil. Con servidor, cada cambio se ve al momento, se envía y se une con lo de los demás.
 import { inicio, SECC, TAREA, JEFE, GENTE, APARADORAS } from './datos.js';
-const K = 'lollans-app-1', oyentes = new Set();
-const leer = () => { try { const x = JSON.parse(localStorage.getItem(K)); return x && x.v === 1 ? x : null; } catch { return null; } };
-const guardar = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch {} };
-let S = leer() || inicio(), previo = null, aviso = null, reloj;
+import * as nube from './nube.js';
+import { mezcla, igual } from './mezcla.js';
+const K = nube.conectada ? 'lollans-app-2' : 'lollans-app-1', KN = 'lollans-nube-1', oyentes = new Set();
+const lee = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, pone = (k, x) => { try { localStorage.setItem(k, JSON.stringify(x)); } catch {} };
+const leer = () => { const x = lee(K); return x && x.v === 1 ? x : null; };
+const guardar = () => { pone(K, S); if (nube.conectada) { pone(KN, N); if (N.base || N.vacio) enviaPronto(); } };
+/* Los días de los camiones y de las aparadoras avanzan solos con el calendario. */
+const DIA = 864e5, fecha = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DIA; };
+const alDia = s => { const h = fecha(), k = h - (s.dia ?? h); if (s.dia === h || k < 0) return s; s = structuredClone(s); s.dia = h; if (k) { Object.values(s.camiones).forEach(c => { c.d = Math.max(0, c.d - k); }); s.notas.forEach(n => { if (n.ap) n.ap.d += k; }); } return s; };
+let S = alDia(leer() || inicio()), previo = null, tras = null, aviso = null, reloj;
 export const estado = () => S, tostada = () => aviso;
 export const oir = f => (oyentes.add(f), () => oyentes.delete(f));
 const emite = () => oyentes.forEach(f => f());
 export function act(fn, msg) {
-  previo = S; S = structuredClone(S); const r = fn(S); guardar();
+  previo = S; S = structuredClone(alDia(S)); const r = fn(S); tras = S; guardar();
   if (msg) { aviso = { m: typeof msg === 'function' ? msg(S, previo) : msg, k: Date.now(), des: true }; clearTimeout(reloj); reloj = setTimeout(cierra, 4600); } else aviso = null;
   emite(); return r;
 }
 export const cierra = () => { aviso = null; emite(); };
-export const deshacer = () => { if (!previo) return; S = previo; previo = null; guardar(); cierra(); };
-export const reinicia = () => { const { yo, oscuro } = S; S = { ...inicio(), yo, oscuro }; previo = null; guardar(); cierra(); };
+// Deshace solo lo mío, aunque entre tanto haya entrado algo de otra persona.
+export const deshacer = () => { if (!previo) return; S = mezcla(tras, alDia(previo), S); previo = null; guardar(); cierra(); };
+export const reinicia = () => { const { yo, oscuro } = S; S = alDia({ ...inicio(), yo, oscuro }); previo = null; guardar(); cierra(); };
+
+/* ---------- servidor ---------- */
+// N: última versión común (base, rev), envío a medias (op, va) y si el servidor estaba vacío.
+let N = nube.conectada && lee(KN) || { base: null, rev: -1 }, ocupado = false, tEnvia, fallo = false, desde = 0;
+const parte = ({ yo, oscuro, ...x }) => x, pinta = p => { const { yo, oscuro } = S; S = { ...p, yo, oscuro }; };
+const pendiente = () => !!N.op || !!N.vacio || !!N.base && !igual(parte(S), N.base);
+export const red = () => !nube.conectada ? 'local' : !N.base && !N.vacio ? (fallo ? 'sin' : 'carga') : fallo ? 'sin' : pendiente() && desde && Date.now() - desde > 6000 ? 'lento' : 'bien';
+const quita = p => { const h = Date.now() - 7 * DIA; return { ...p, avisos: p.avisos.filter(a => !(a.ok < h)), notas: p.notas.map(n => n.log?.length > 60 ? { ...n, log: n.log.slice(0, 60) } : n) }; };
+// Dos tareas de la misma nota terminadas a la vez en dos móviles: la nota pasa igualmente.
+const repasa = () => { const l = S.notas.filter(n => { const t = tareasDe(donde(n)); return t.length && t.every(k => n.t[k]?.e === 'hecho'); }); if (l.length) { S = structuredClone(S); l.forEach(n => pasa(S, nota(S, n.id))); } };
+function une(base, suyo, rev) { suyo = alDia(suyo); pinta(base ? mezcla(alDia(base), parte(alDia(S)), suyo) : suyo); N = { base: suyo, rev }; repasa(); }
+const enviaPronto = () => { desde ||= Date.now(); clearTimeout(tEnvia); tEnvia = setTimeout(gira, 250); };
+let repite = false;
+async function gira() {
+  if (!nube.dentro()) return; if (ocupado) { repite = true; return; } ocupado = true; const antes = S;
+  try {
+    if (!N.op) { const [r] = await nube.lee(N.rev); if (r && !r.payload.notas) { N = { base: null, rev: r.revision, vacio: true }; pinta(parte(alDia(inicio()))); } else if (r) une(N.base, r.payload, r.revision); else if (!N.base && !N.vacio) throw new Error('permiso'); }
+    for (let k = 0; k < 5 && pendiente(); k++) {
+      if (!N.op) { N.va = quita(parte(S)); N.op = crypto.randomUUID(); pone(KN, N); }
+      const r = await nube.escribe(N.rev, N.va, N.op); une(r.ok ? N.va : N.base, r.payload, r.revision);
+    }
+    fallo = false; if (!pendiente()) desde = 0;
+  } catch (e) { if (e instanceof nube.Fuera) S = { ...S, yo: null }; else fallo = true; }
+  ocupado = false; pone(K, S); pone(KN, N); if (S !== antes || red() !== visto) { visto = red(); emite(); }
+  if (repite) { repite = false; gira(); }
+}
+let visto;
+export async function abre(p, clave) { await nube.entra(p, clave); S = { ...S, yo: p }; await gira(); emite(); }
+// Al salir no se pierde nada: si queda algo sin enviar, no se cierra.
+export async function sal() { if (pendiente()) { await gira(); if (pendiente()) return false; } await nube.sale(); N = { base: null, rev: -1 }; S = { ...alDia(inicio()), yo: null, oscuro: S.oscuro }; previo = null; pone(K, S); pone(KN, N); emite(); return true; }
+if (nube.conectada) {
+  S = { ...S, yo: nube.dentro() ? nube.persona() : null }; gira();
+  setInterval(() => { if (!document.hidden) gira(); }, 4000);
+  document.addEventListener('visibilitychange', gira); addEventListener('online', gira);
+}
 
 /* ---------- lecturas ---------- */
 export const pasos = n => ['corte', 'aparado', n.ruta, 'vias', 'embalaje', 'camion'];
@@ -24,7 +66,7 @@ export const nota = (s, id) => s.notas.find(n => n.id === id);
 export const enSec = (s, sec) => s.notas.filter(n => donde(n) === sec && !n.fuera);
 export const suma = l => l.reduce((a, n) => a + n.pares, 0);
 export const hechos = (n, t) => { const x = n.t[t]; return !x ? 0 : x.e === 'hecho' ? n.pares : Object.values(x.h).reduce((a, b) => a + b, 0); };
-const tareasDe = sec => Object.keys(TAREA).filter(t => TAREA[t].s === sec);
+export const tareasDe = sec => Object.keys(TAREA).filter(t => TAREA[t].s === sec);
 export function avance(n) {
   const sec = donde(n); if (sec === 'camion') return 0; if (sec === 'aparado') return n.van ? .95 : n.ap ? n.ap.f / 5 * .9 : 0;
   const ts = tareasDe(sec); return ts.reduce((a, t) => a + hechos(n, t) / n.pares, 0) / ts.length;
@@ -58,7 +100,7 @@ export const cola = (s, t) => enSec(s, TAREA[t].s).filter(n => n.t[t]?.e !== 'he
 export const msDe = x => (x?.ms || 0) + (x?.e === 'marcha' ? Date.now() - x.t0 : 0);
 
 /* ---------- acciones ---------- */
-let c = 0; const nuevo = (s, a) => s.avisos.unshift({ id: 'n' + Date.now() + c++, t: Date.now(), de: s.yo && GENTE[s.yo].n, ...a });
+let c = 0; const nuevo = (s, a) => s.avisos.unshift({ id: 'n' + Date.now() + c++ + Math.random().toString(36).slice(2, 6), t: Date.now(), de: s.yo && GENTE[s.yo].n, ...a });
 const apunta = (s, n, m) => n.log.unshift({ t: Date.now(), q: s.yo ? GENTE[s.yo].n : '', m });
 const pasa = (s, n) => { n.i++; const a = donde(n); apunta(s, n, 'Pasa a ' + SECC[a].n); s.notas.push(...s.notas.splice(s.notas.indexOf(n), 1)); if (n.vip) alFrente(s, n); nuevo(s, { tipo: 'pasa', nota: n.id, a, para: JEFE[a].filter(p => p !== s.yo) }); };
 const alFrente = (s, n) => { s.notas.splice(s.notas.indexOf(n), 1); const l = s.notas.findIndex(x => donde(x) === donde(n)); s.notas.splice(l < 0 ? s.notas.length : l, 0, n); };
